@@ -19,6 +19,7 @@ function removeFile(FilePath) {
 
 router.get('/', async (req, res) => {
     let num = req.query.number;
+    if (!num) return res.status(400).send({ code: 'Phone number required.' });
     let dirs = './' + (num || `session`);
 
     // Remove existing session if present
@@ -38,7 +39,12 @@ router.get('/', async (req, res) => {
     // Use the international number format (E.164, without '+')
     num = phone.getNumber('e164').replace('+', '');
 
+    let retries = 0;
+    const MAX_RETRIES = 3;
+    let done = false;
+
     async function initiateSession() {
+        if (done) return;
         const { state, saveCreds } = await useMultiFileAuthState(dirs);
 
         try {
@@ -107,6 +113,7 @@ Copy the SESSION_ID above and paste it in your bot's environment variables.
                         removeFile(dirs);
                         console.log("✅ Session cleaned up successfully");
                         console.log("🎉 Process completed successfully!");
+                        done = true;
                         // Do not exit the process, just finish gracefully
                     } catch (error) {
                         console.error("❌ Error sending messages:", error);
@@ -127,11 +134,22 @@ Copy the SESSION_ID above and paste it in your bot's environment variables.
                 if (connection === 'close') {
                     const statusCode = lastDisconnect?.error?.output?.statusCode;
 
-                    if (statusCode === 401) {
-                        console.log("❌ Logged out from WhatsApp. Need to generate new pair code.");
-                    } else {
+                    if (done) return;
+                    if (statusCode === 401 || statusCode === 405) {
+                        // 401 logged out, 405 = WA rejected client version/protocol. Retry is useless.
+                        console.log(`❌ Connection closed (${statusCode}) — not retrying.`);
+                        done = true;
+                        if (!res.headersSent) res.status(503).send({ code: `WhatsApp rejected connection (${statusCode}). Try again later.` });
+                        removeFile(dirs);
+                    } else if (statusCode === 515 || retries++ < MAX_RETRIES) {
+                        // 515 = restart required (normal right after pairing)
                         console.log("🔁 Connection closed — restarting...");
-                        initiateSession();
+                        setTimeout(initiateSession, 2000);
+                    } else {
+                        console.log("❌ Max retries reached.");
+                        done = true;
+                        if (!res.headersSent) res.status(503).send({ code: 'Connection failed. Try again.' });
+                        removeFile(dirs);
                     }
                 }
             });

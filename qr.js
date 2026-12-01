@@ -193,7 +193,14 @@ Copy the SESSION_ID above and paste it in your bot's environment variables.
                     const statusCode = lastDisconnect?.error?.output?.statusCode;
                     
                     // Handle specific error codes
-                    if (statusCode === 401) {
+                    if (statusCode === 405) {
+                        console.log('❌ 405 — WhatsApp rejected client. Update Baileys.');
+                        if (!responseSent) {
+                            responseSent = true;
+                            res.status(503).send({ code: 'WhatsApp rejected connection (405). Try again later.' });
+                        }
+                        removeFile(dirs);
+                    } else if (statusCode === 401) {
                         console.log('🔐 Logged out - need new QR code');
                         removeFile(dirs);
                     } else if (statusCode === 515 || statusCode === 503) {
