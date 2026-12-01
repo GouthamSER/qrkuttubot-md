@@ -33,7 +33,7 @@ app.get('/', (req, res) => {
 app.use('/pair', pairRouter);
 app.use('/qr', qrRouter);
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
     console.log(`YoutTube: @gouthamjosh\n\nGitHub: @gouthamjosh\n\nServer running on http://localhost:${PORT}`);
 });
 

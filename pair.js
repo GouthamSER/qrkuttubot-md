@@ -1,4 +1,5 @@
 import express from 'express';
+import { getWaVersion } from './waVersion.js';
 import fs from 'fs';
 import pino from 'pino';
 import { makeWASocket, useMultiFileAuthState, delay, makeCacheableSignalKeyStore, Browsers, jidNormalizedUser, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
@@ -48,7 +49,8 @@ router.get('/', async (req, res) => {
         const { state, saveCreds } = await useMultiFileAuthState(dirs);
 
         try {
-            const { version, isLatest } = await fetchLatestBaileysVersion();
+            const version = await getWaVersion();
+            console.log('WA version:', version);
             let KuttuBot = makeWASocket({
                 version,
                 auth: {
